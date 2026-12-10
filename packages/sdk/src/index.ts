@@ -385,9 +385,9 @@ export {
   GUEST_POPOVER_WIDTH_MAX,
   GUEST_POPOVER_WIDTH_MIN,
   GUEST_POPOVER_CLOSE_REASONS,
-  isGuestPopoverRequest,
+  isGuestPopoverRequest, GUEST_OVERLAY_COORDINATE_MAX, GUEST_OVERLAY_HEIGHT_MAX, GUEST_OVERLAY_HEIGHT_MIN, GUEST_OVERLAY_VIEWPORT_MAX, GUEST_OVERLAY_VISIBLE_MARGIN, GUEST_OVERLAY_WIDTH_MAX, GUEST_OVERLAY_WIDTH_MIN, clampOverlayBox, clampOverlaySpan, isOverlayCoordinate, isOverlayViewport, overlayBoxPayload, resolveOverlayEntry,
 } from './popover.ts';
-export type { GuestPopoverAnchor, GuestPopoverClosedEvent, GuestPopoverContext, GuestPopoverRequest, GuestPopoverSide } from './popover.ts';
+export type { GuestPopoverAnchor, GuestPopoverClosedEvent, GuestPopoverContext, GuestPopoverRequest, GuestPopoverSide, OverlayBox, OverlayViewport } from './popover.ts';
 export { GUEST_COMMIT_SHA, GUEST_WALKTHROUGH_BASE_MAX, isGuestCommitSha, PROJECT_KNOWLEDGE_TABS, type OpenCommitRequest, type OpenSurfaceOptions, type OpenWalkthroughRequest, type ProjectKnowledgeTab } from './navigation.ts';
 export { GUEST_MODEL_ID_MAX, GUEST_MODEL_PICK_TIMEOUT_MS, GUEST_MODEL_PROVIDER_ID_MAX, isGuestModelRef, type GuestModelRef, type PickModelRequest, type PickModelResult } from './model-picker.ts';
 export { createGuestTrackerReadClient, isGuestTrackerResult } from './tracker-reads.ts';

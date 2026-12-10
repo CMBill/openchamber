@@ -1,0 +1,14 @@
+{
+  "name": "@openchamber/builtin-desk-pet",
+  "private": true,
+  "openchamber": {
+    "apiVersion": 1,
+    "id": "openchamber-builtin-pet",
+    "name": "Desk pet",
+    "icon": "icon.svg",
+    "contributes": {
+      "overlay": { "entry": "pet/index.html" },
+      "capabilities": ["sessions"]
+    }
+  }
+}

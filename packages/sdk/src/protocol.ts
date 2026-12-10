@@ -3,6 +3,14 @@ import { guestSessionContextSchema, guestSessionTokenTotalsSchema, guestSessionW
 import { guestStatusControlEventSchema, guestStatusControlsSchema } from './status-control-schemas.ts';
 import { guestPopoverClosedEventSchema, guestPopoverDataSchema, guestPopoverRequestSchema } from './popover-schemas.ts';
 import { GUEST_COMMIT_SHA, GUEST_WALKTHROUGH_BASE_MAX } from './navigation.ts';
+import {
+  GUEST_OVERLAY_COORDINATE_MAX,
+  GUEST_OVERLAY_HEIGHT_MAX,
+  GUEST_OVERLAY_HEIGHT_MIN,
+  GUEST_OVERLAY_VIEWPORT_MAX,
+  GUEST_OVERLAY_WIDTH_MAX,
+  GUEST_OVERLAY_WIDTH_MIN,
+} from './overlay.ts';
 import { serviceBytesResultPayloadSchema, serviceRequestPayloadSchema } from './service-bytes-schemas.ts';
 import { guestOpenSessionPayloadSchema, guestOpenSurfacePayloadSchema } from './navigation-schemas.ts';
 import { deviceContextSchema, hostFeaturesSchema } from './ready-schemas.ts';
@@ -216,7 +224,7 @@ const readyPayloadSchema = z.object({
   locale: z.string().min(1),
   directory: z.string().nullable(),
   session: sessionSnapshotSchema,
-  surface: z.enum(['panel', 'dialog', 'page', 'background', 'status', 'file', 'popover', 'block']),
+  surface: z.enum(['panel', 'dialog', 'page', 'background', 'status', 'file', 'popover', 'block', 'overlay']),
   connection: guestConnectionSchema,
   settings: guestSettingsSchema,
   item: guestItemSchema.nullable(),
@@ -352,6 +360,14 @@ export const hostMessageSchema = z.union([
     payload: guestStatusControlEventSchema,
   }),
   z.object({ ...envelope, type: z.literal('popover-closed'), payload: guestPopoverClosedEventSchema }),
+  z.object({
+    ...envelope,
+    type: z.literal('overlay-viewport'),
+    payload: z.object({
+      width: z.number().int().min(0).max(GUEST_OVERLAY_VIEWPORT_MAX),
+      height: z.number().int().min(0).max(GUEST_OVERLAY_VIEWPORT_MAX),
+    }).strict(),
+  }),
   z.object({
     ...envelope,
     type: z.literal('resolve'),
@@ -627,6 +643,18 @@ export const guestMessageSchema = z.discriminatedUnion('type', [
     payload: z.object({
       height: z.number().int().min(0).max(GUEST_FRAME_HEIGHT_MAX),
     }),
+  }),
+  z.object({
+    ...envelope,
+    type: z.literal('overlay-box'),
+    id: z.string().min(1),
+    payload: z.object({
+      x: z.number().finite().min(-GUEST_OVERLAY_COORDINATE_MAX).max(GUEST_OVERLAY_COORDINATE_MAX),
+      y: z.number().finite().min(-GUEST_OVERLAY_COORDINATE_MAX).max(GUEST_OVERLAY_COORDINATE_MAX),
+      width: z.number().int().min(GUEST_OVERLAY_WIDTH_MIN).max(GUEST_OVERLAY_WIDTH_MAX),
+      height: z.number().int().min(GUEST_OVERLAY_HEIGHT_MIN).max(GUEST_OVERLAY_HEIGHT_MAX),
+      focus: z.literal(true).optional(),
+    }).strict(),
   }),
   z.object({
     ...envelope,

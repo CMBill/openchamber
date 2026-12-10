@@ -13,7 +13,7 @@ import {
   serviceProvides,
 } from '@openchamber/sdk';
 
-import { isGuestPackageUnloaded } from './catalog.js';
+import { builtInRequiresOptIn, isGuestPackageUnloaded } from './catalog.js';
 import { hostCallbackUrl } from './host-callback.js';
 import { readExtensionStore, updateExtensionStore } from './persist.js';
 import { readBoundedResponseBytes } from './response-body.js';
@@ -176,16 +176,19 @@ const waitForServiceReady = async (port: number, token: string, shouldStop = () 
 };
 
 export const setGuestEnabled = async (guestId: string, persistPath: string, enabled: boolean) => {
+  const optIn = builtInRequiresOptIn(persistPath, guestId);
   await updateExtensionStore(persistPath, (store) => {
     const disabledGuests = { ...(store.disabledGuests ?? {}) };
+    const optInGuests = { ...(store.optInGuests ?? {}) };
     const pendingSyncRemovals = { ...store.pendingSyncRemovals };
     if (enabled) {
       delete disabledGuests[guestId];
       delete pendingSyncRemovals[guestId];
+      if (optIn) optInGuests[guestId] = true;
     } else {
       disabledGuests[guestId] = true;
     }
-    return { ...store, disabledGuests, pendingSyncRemovals };
+    return { ...store, disabledGuests, optInGuests, pendingSyncRemovals };
   }, 'user');
   if (!enabled) {
     await stopGuestService(guestId);

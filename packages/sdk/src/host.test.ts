@@ -20,6 +20,7 @@ import {
 import { GUEST_SERVICE_BYTES_MAX, type GuestServiceBytesResult } from './service-bytes.ts';
 import { GUEST_SHELL_OUTPUT_TAIL_MAX } from './shells.ts';
 import { createFrame } from '../test-support/host-frame.ts';
+import type { OverlayViewport } from './overlay.ts';
 
 const pointerEvent = (type: string, relatedTarget: EventTarget | null = null): Event => {
   const event = new Event(type);
@@ -1242,6 +1243,33 @@ describe('connectHost resolve and badge', () => {
     expect(sizes.map((message) => (message.type === 'resize' ? message.payload.height : undefined))).toEqual([180, 13, 0, 10_000, 0]);
     host.dispose();
     await Promise.all(calls);
+  });
+
+  test('setOverlayBox clamps the frame and refuses a position that cannot be a coordinate', async () => {
+    const parent = createFrame();
+    const guest = createFrame();
+    guest.parent = parent.parent;
+    const host = connectHost({ target: guest, acceptSource: () => true });
+    const seen: OverlayViewport[] = [];
+    host.onOverlayViewport((viewport) => { seen.push(viewport); });
+    const calls = [
+      host.setOverlayBox({ x: 12, y: 20.5, width: 10, height: 900, focus: true }),
+      host.setOverlayBox({ x: Number.NaN, y: 0, width: 80, height: 80 }),
+    ].map((call) => call.catch((error: unknown) => error));
+    guest.dispatch(new MessageEvent('message', {
+      data: { channel: OPENCHAMBER_SDK_CHANNEL, v: 1, type: 'overlay-viewport', payload: { width: 1280, height: 800 } },
+    }));
+    guest.dispatch(new MessageEvent('message', {
+      data: { channel: OPENCHAMBER_SDK_CHANNEL, v: 1, type: 'overlay-viewport', payload: { width: -1, height: 800 } },
+    }));
+    const boxes = parent.posted.filter((message) => message.type === 'overlay-box');
+    expect(boxes.map((message) => (message.type === 'overlay-box' ? message.payload : null))).toEqual([
+      { x: 12, y: 20.5, width: 48, height: 480, focus: true },
+    ]);
+    expect(seen).toEqual([{ width: 1280, height: 800 }]);
+    host.dispose();
+    const results = await Promise.all(calls);
+    expect(results[1]).toMatchObject({ code: 'HOST_REJECTED' });
   });
 
   test('replays a message item to a late onItem listener', () => {

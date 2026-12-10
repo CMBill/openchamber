@@ -314,6 +314,31 @@ describe('page-less packages', () => {
     } finally { await fs.rm(dir, { recursive: true, force: true }); }
   });
 
+  test('an overlay-only package publishes its page and counts as a frame', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-overlay-'));
+    try {
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', openchamber: {
+        apiVersion: 1, contributes: {
+          panel: { id: 'desk-pet', name: 'Desk pet', icon: 'window' },
+          overlay: { entry: 'pet/index.html' },
+          capabilities: ['sessions'],
+        },
+      } }));
+      expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'invalid-manifest' });
+      await fs.mkdir(path.join(dir, 'pet'));
+      await fs.writeFile(path.join(dir, 'pet/index.html'), '<script src="main.js"></script>');
+      expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'missing-build' });
+      await fs.writeFile(path.join(dir, 'pet/main.js'), 'console.log("pet")');
+      const inspected = await inspectGuestPackage(dir);
+      expect(inspected.ok).toBe(true);
+      expect(hasGuestFrame(inspected.guest)).toBe(true);
+      const row = toPublicGuest(inspected.guest);
+      expect(row).toMatchObject({ overlayEntry: 'pet/index.html' });
+      expect(row).not.toHaveProperty('entry');
+      expect(await resolveGuestServedFile(dir, 'pet/main.js', { hasRuntime: hasGuestFrame(inspected.guest) })).not.toBeNull();
+    } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  });
+
   test('a source status section publishes its path and interval and loads no frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-status-source-'));
     try {

@@ -594,6 +594,7 @@ const contributesSchema = z.object({
     defaultExpanded: z.boolean().optional(),
     requiresProject: z.boolean().optional(),
   }).refine((section) => section.entry !== undefined || section.source !== undefined)]).optional(),
+  overlay: z.object({ entry: z.string().trim().refine((value) => isSafeAssetPath(value) && value.toLowerCase().endsWith('.html')) }).strict().optional(),
   capabilities: z.array(z.enum(DECLARED_GUEST_CAPABILITIES)).max(8).optional(),
   integration: integrationSchema.optional(),
   service: serviceSchema.optional(),
@@ -640,9 +641,7 @@ const hasStatusFrame = (contributes: z.output<typeof contributesSchema>): boolea
   contributes.statusSection === true || Boolean(contributes.statusSection?.entry)
 );
 
-const hasPageFrame = (contributes: z.output<typeof contributesSchema>): boolean => (
-  Boolean(contributes.page && contributes.page !== true)
-);
+const hasPageFrame = (contributes: z.output<typeof contributesSchema>): boolean => Boolean(contributes.page && contributes.page !== true);
 
 const runtimeContributions = (contributes: z.output<typeof contributesSchema>): string[] => {
   const declared: string[] = [];
@@ -793,7 +792,7 @@ export const openChamberManifestSchema = z.object({
       });
       return;
     }
-    if (hasStatusFrame(contributes) || contributes.fileEditors || contributes.blocks || hasPageFrame(contributes)) {
+    if (hasStatusFrame(contributes) || contributes.fileEditors || contributes.blocks || hasPageFrame(contributes) || contributes.overlay) {
       const needsFrame = [];
       if (contributes.page === true) needsFrame.push('page');
       if (contributes.attach !== undefined && contributes.attach !== false) needsFrame.push('attach');
@@ -801,7 +800,7 @@ export const openChamberManifestSchema = z.object({
       if (contributes.commands !== undefined) needsFrame.push('commands');
       if (needsFrame.length > 0) ctx.addIssue({
         code: 'custom', path: ['panel'],
-        message: `${needsFrame.map((key) => `contributes.${key}`).join(', ')} needs panel.entry or background.entry; a status section, file editor or block only hosts itself.`,
+        message: `${needsFrame.map((key) => `contributes.${key}`).join(', ')} needs panel.entry or background.entry; a status section, file editor, block or overlay only hosts itself.`,
       });
       return;
     }
@@ -912,6 +911,7 @@ const failureFromIssue = (issue: { path: ReadonlyArray<PropertyKey>; code: strin
   if (path === 'contributes.page' || path.startsWith('contributes.page.')) {
     return fail('invalid-page', 'contributes.page must be true or { entry: "<package HTML>", title?: "Page title", mobile?: true }.');
   }
+  if (path === 'contributes.overlay' || path.startsWith('contributes.overlay.')) return fail('invalid-overlay', 'contributes.overlay needs an entry ending in .html inside the package.');
   if (path === 'contributes.statusSection' || path.startsWith('contributes.statusSection.')) {
     return fail('invalid-status-section', issue.code === 'custom'
       ? issue.message

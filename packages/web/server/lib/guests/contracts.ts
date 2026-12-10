@@ -4,7 +4,7 @@ import type { GitOrigin } from './persist.js';
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
-export type GuestPackage = Partial<Omit<OpenChamberManifest['contributes'], 'panel' | 'background' | 'page' | 'attach' | 'statusSection'>> & {
+export type GuestPackage = Partial<Omit<OpenChamberManifest['contributes'], 'panel' | 'background' | 'page' | 'attach' | 'statusSection' | 'overlay'>> & {
   id: string;
   name: string;
   icon: string;
@@ -27,6 +27,7 @@ export type GuestPackage = Partial<Omit<OpenChamberManifest['contributes'], 'pan
   statusHeight?: number;
   statusDefaultExpanded?: boolean;
   statusRequiresProject?: boolean;
+  overlayEntry?: string;
 };
 
 export type GuestRecord = GuestPackage & {

@@ -4,6 +4,8 @@ import { isGuestStatusControls, type GuestStatusControl, type GuestStatusControl
 import { guestModelPickerCalls, type GuestModelPickerClient } from './model-picker.ts';
 import type { GuestBlockCall, JsonValue } from './contract.ts';
 import { isGuestPopoverRequest, type GuestPopoverClosedEvent, type GuestPopoverRequest } from './popover.ts';
+import { isOverlayViewport, overlayBoxPayload, type OverlayBox, type OverlayViewport } from './overlay.ts';
+import { guestStorageClient } from './storage-client.ts';
 import { guestNavigationCalls, type GuestNavigationClient } from './navigation.ts';
 import { guestSessionLinkCalls, type GuestSessionLinkClient } from './session-links.ts';
 import { guestServiceRequestCall, isGuestRequestResult, type GuestServiceRequestCall } from './service-bytes.ts';
@@ -159,6 +161,8 @@ export type HostClient = {
   openMicrophone: () => Promise<GuestMicrophone>;
   setBadge: (count: number | null) => Promise<void>;
   setHeight: (height: number) => Promise<void>;
+  setOverlayBox: (box: OverlayBox) => Promise<void>;
+  onOverlayViewport: (listener: (viewport: OverlayViewport) => void) => () => void;
   onFileOpen: (listener: (file: FileEditorDocument) => void) => () => void;
   onFileSnapshot: (handler: (purpose: FileSnapshotPurpose) => Promise<FileEditorSnapshot> | FileEditorSnapshot) => () => void;
   onFileSaved: (listener: (version: string) => void) => () => void;
@@ -189,15 +193,6 @@ const rejectBadFilePath = (): Promise<never> => Promise.reject(
   new HostRequestError('BAD_PATH', `File path must be 1 to ${GUEST_FILE_PATH_MAX} characters without NUL or backslash.`),
 );
 
-const deviceStorageScope = (options: GuestStorageOptions | undefined): 'device' | undefined => {
-  if (options === undefined) return undefined;
-  if (Object(options) !== options || Array.isArray(options)
-    || (options.scope !== undefined && options.scope !== 'instance' && options.scope !== 'device')) {
-    throw new HostRequestError('HOST_REJECTED', 'Storage scope must be "instance" or "device".');
-  }
-  return options.scope === 'device' ? 'device' : undefined;
-};
-
 const nextId = (n: { value: number }): string => {
   n.value += 1;
   return `oc-${n.value}`;
@@ -223,6 +218,8 @@ export const connectHost = (options: HostClientOptions = {}): HostClient => {
   const serviceEventListeners = new Set<(event: { topic: string; data: JsonValue }) => void>();
   const statusControlListeners = new Set<(event: GuestStatusControlEvent) => void>();
   const popoverClosedListeners = new Set<(event: GuestPopoverClosedEvent) => void>();
+  const overlayViewportListeners = new Set<(viewport: OverlayViewport) => void>();
+  let lastOverlayViewport: OverlayViewport | null = null;
   const lateGenerateListeners = new Set<(result: LateGenerateResult) => void>();
   const unclaimedLateGenerate: LateGenerateResult[] = [];
   let resolveHandler: ((request: ResolveRequest) => Promise<AttachIssueRequest | null> | AttachIssueRequest | null) | null = null;
@@ -313,6 +310,13 @@ export const connectHost = (options: HostClientOptions = {}): HostClient => {
 
     if (message.type === 'service-event') {
       emit(serviceEventListeners, message.payload);
+      return;
+    }
+
+    if (message.type === 'overlay-viewport') {
+      if (!isOverlayViewport(message.payload)) return;
+      lastOverlayViewport = message.payload;
+      emit(overlayViewportListeners, message.payload);
       return;
     }
 
@@ -670,35 +674,7 @@ export const connectHost = (options: HostClientOptions = {}): HostClient => {
       requireIdentity(sessionId);
       await request({ ...envelope, type: 'open-session', id: nextId(ids), payload: { sessionId, messageId: options?.messageId } });
     },
-    storage: {
-      get: async (key, options) => {
-        const scope = deviceStorageScope(options);
-        const payload: GuestStorageRequest = { op: 'get', key };
-        if (scope) payload.scope = scope;
-        const result = await storage(payload);
-        return result.op === 'get' && result.found ? result.value : undefined;
-      },
-      set: async (key, value, options) => {
-        const scope = deviceStorageScope(options);
-        const payload: GuestStorageRequest = { op: 'set', key, value };
-        if (scope) payload.scope = scope;
-        await storage(payload);
-      },
-      delete: async (key, options) => {
-        const scope = deviceStorageScope(options);
-        const payload: GuestStorageRequest = { op: 'delete', key };
-        if (scope) payload.scope = scope;
-        await storage(payload);
-      },
-      keys: async (options) => {
-        const scope = deviceStorageScope(options);
-        const payload: GuestStorageRequest = { op: 'keys' };
-        if (scope) payload.scope = scope;
-        const result = await storage(payload);
-        if (result.op !== 'keys') throw new HostRequestError('HOST_REJECTED', 'Expected storage keys.');
-        return result.keys;
-      },
-    },
+    storage: guestStorageClient(storage),
     onReady: (listener) => {
       readyListeners.add(listener);
       if (lastReady) listener(lastReady);
@@ -1041,6 +1017,16 @@ export const connectHost = (options: HostClientOptions = {}): HostClient => {
       id: nextId(ids),
       payload: { height: clampFrameHeight(height) },
     }),
+    setOverlayBox: (box) => {
+      const payload = overlayBoxPayload(box);
+      if (!payload) return Promise.reject(new HostRequestError('HOST_REJECTED', 'Overlay position is out of range.'));
+      return request({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'overlay-box', id: nextId(ids), payload });
+    },
+    onOverlayViewport: (listener) => {
+      overlayViewportListeners.add(listener);
+      if (lastOverlayViewport) listener(lastOverlayViewport);
+      return () => { overlayViewportListeners.delete(listener); };
+    },
     onFileOpen: (listener) => {
       fileOpenListeners.add(listener);
       if (!saveShortcutInstalled) {

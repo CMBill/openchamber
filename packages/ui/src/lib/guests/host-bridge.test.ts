@@ -64,6 +64,7 @@ const effects = (overrides: Partial<BridgeEffects> = {}): BridgeEffects => ({
   generate: overrides.generate ?? (async () => ({ ok: true, result: { text: '' } })),
   setBadge: overrides.setBadge ?? (() => {}),
   resize: overrides.resize ?? (() => {}),
+  setOverlayBox: overrides.setOverlayBox,
   answerBlock: overrides.answerBlock ?? (async () => {}),
   openCommit: overrides.openCommit ?? (async () => ({ ok: true })),
   openWalkthrough: overrides.openWalkthrough ?? (async () => ({ ok: true })),
@@ -939,6 +940,24 @@ describe('badge and resolve-result', () => {
     }, effects({ resize: (height) => { seen.push(height); } }));
     expect(seen).toEqual([180]);
     expect(reply).toMatchObject({ type: 'result', id: 'oc-10', ok: true });
+  });
+
+  test('overlay-box moves the frame where the guest asked, and other surfaces refuse it', async () => {
+    const seen: Array<{ x: number; width: number; focus?: true }> = [];
+    const reply = await answerGuestMessage({
+      channel: OPENCHAMBER_SDK_CHANNEL,
+      v: 1,
+      type: 'overlay-box',
+      id: 'oc-11',
+      payload: { x: 40, y: 80, width: 128, height: 160, focus: true },
+    }, effects({ setOverlayBox: (box) => { seen.push({ x: box.x, width: box.width, focus: box.focus }); } }));
+    expect(seen).toEqual([{ x: 40, width: 128, focus: true }]);
+    expect(reply).toMatchObject({ type: 'result', id: 'oc-11', ok: true });
+    const refused = await answerGuestMessage({
+      channel: OPENCHAMBER_SDK_CHANNEL, v: 1, type: 'overlay-box', id: 'oc-12',
+      payload: { x: 0, y: 0, width: 80, height: 80 },
+    }, effects());
+    expect(refused).toMatchObject({ type: 'result', ok: false, code: 'UNSUPPORTED' });
   });
 
   test('resolve-result hands the payload to the pane and sends nothing back', async () => {

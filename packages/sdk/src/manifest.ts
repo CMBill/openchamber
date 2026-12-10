@@ -559,12 +559,17 @@ export type GuestBlockContribution = {
   answers?: boolean;
 };
 
+export type OverlayContribution = {
+  entry: string;
+};
+
 export type OpenChamberContributes = {
   panel: PanelContribution;
   background?: BackgroundContribution;
   attach?: AttachContribution;
   page?: PageContribution;
   statusSection?: StatusSectionContribution;
+  overlay?: OverlayContribution;
   capabilities?: DeclaredGuestCapability[];
   integration?: IntegrationContribution;
   service?: ServiceContribution;
@@ -630,6 +635,10 @@ export const resolvePageMobile = (contributes: Pick<OpenChamberContributes, 'pan
   if (!contributes.page) return false;
   return (contributes.page === true ? contributes.panel.mobile : contributes.page.mobile) === true;
 };
+
+export const resolveOverlayEntry = (
+  contributes: Pick<OpenChamberContributes, 'overlay'>,
+): string | null => contributes.overlay?.entry ?? null;
 
 export const resolveStatusSectionEntry = (
   contributes: Pick<OpenChamberContributes, 'panel' | 'statusSection'>,

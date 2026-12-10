@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { GUEST_PROVIDER_LOGO_BYTES_MAX, hasGuestPage, requestedGuestCapabilities, resolveAttachEntry, resolveAttachMode, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, toPublicNotifications,
+import { GUEST_PROVIDER_LOGO_BYTES_MAX, hasGuestPage, requestedGuestCapabilities, resolveAttachEntry, resolveAttachMode, resolveOverlayEntry, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, toPublicNotifications,
   toPublicQuota, toPublicTracker, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits } from '@openchamber/sdk';
 import { parseManifestJson } from '@openchamber/sdk/schemas';
 
@@ -20,6 +20,19 @@ import type { GuestPackage, GuestRecord } from './contracts.js';
 import { hasErrorCode, hasErrorMessage, isString } from './input-guards.js';
 
 const builtInsByStore = new Map<string, Awaited<ReturnType<typeof readBuiltInRegistry>>>();
+
+export const builtInRequiresOptIn = (persistPath: string, guestId: string): boolean => (
+  builtInsByStore.get(persistPath)?.extensions.some((entry) => entry.id === guestId && entry.defaultEnabled === false) === true
+);
+
+const builtInIsEnabled = (
+  stored: ExtensionStore,
+  entry: { id: string; defaultEnabled?: boolean | undefined },
+): boolean => {
+  if (stored.disabledGuests?.[entry.id]) return false;
+  if (entry.defaultEnabled === false) return stored.optInGuests?.[entry.id] === true;
+  return true;
+};
 
 export const registerBuiltInGuests = async ({ persistPath, root }: { persistPath: string; root?: string | undefined }) => {
   const registry = await readBuiltInRegistry(root);
@@ -271,6 +284,10 @@ export const inspectGuestPackage = async (packageRoot: string, { openchamberVers
     }
     guest.statusEntry = statusEntry;
   }
+  const overlayEntry = resolveOverlayEntry(parsed.manifest.contributes);
+  if (overlayEntry && !await resolveGuestAssetPath(packageRoot, overlayEntry)) return { ok: false, code: 'invalid-manifest' };
+  if (overlayEntry && !await guestBuiltScriptsReady(packageRoot, overlayEntry)) return { ok: false, code: 'missing-build' };
+  if (overlayEntry) guest.overlayEntry = overlayEntry;
   const statusSource = resolveStatusSectionSource(parsed.manifest.contributes);
   if (statusSource) guest.statusSource = statusSource;
   if (statusEntry || statusSource) {
@@ -407,7 +424,7 @@ const withSource = (guest: GuestPackage, source: string, displayPath: string | n
 });
 
 export const hasGuestFrame = (guest: GuestPackage) => Boolean(
-  guest.entry || guest.backgroundEntry || guest.pageEntry || guest.statusEntry
+  guest.entry || guest.backgroundEntry || guest.pageEntry || guest.statusEntry || guest.overlayEntry
     || (Array.isArray(guest.fileEditors) && guest.fileEditors.length > 0)
     || (Array.isArray(guest.blocks) && guest.blocks.length > 0),
 );
@@ -494,6 +511,7 @@ export const toPublicGuest = (guest: GuestRecord, toolLinkSettings: Record<strin
   if (guest.pageTitle) row.pageTitle = guest.pageTitle;
   if (guest.pageMobile === true) row.pageMobile = true;
   if (guest.statusEntry) row.statusEntry = guest.statusEntry;
+  if (guest.overlayEntry) row.overlayEntry = guest.overlayEntry;
   if (guest.statusSource) row.statusSource = { path: guest.statusSource.path, interval: guest.statusSource.interval };
   if (guest.statusTitle) row.statusTitle = guest.statusTitle;
   if (guest.statusHeight !== undefined && Number.isInteger(guest.statusHeight)) row.statusHeight = guest.statusHeight;
@@ -709,7 +727,7 @@ const listInstalledGuestsUncached = async (persistPath: string, stored: Extensio
       guests.push({
         ...withSource(guest, 'bundled', null),
         capabilityGrants: requestedGuestCapabilities(guest),
-        enabled: !stored.disabledGuests?.[guest.id],
+        enabled: builtInIsEnabled(stored, entry),
         folders: stored.guestFolders?.[guest.id],
         socketBindings,
         storageDescriptor: { id: guest.id, storedPath: null, builtIn: true },

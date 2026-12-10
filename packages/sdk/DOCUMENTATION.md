@@ -454,6 +454,14 @@ Chromium writes a `*` in a host as `%2A`, so `new URL('https://*.example.com').o
 
 VS Code loads no extensions, so nothing is claimed there. The desktop mini chat window claims as the desktop does and opens a dialog guest there, but it has no rail pane, so a clicked link whose guest opens in the panel keeps the browser (`runGuestLink`). The phone claims as the desktop does. A guest that opted its panel into the phone opens there as on the desktop, in its workspace tab or its full-screen dialog. For any other, a clicked link keeps its usual meaning, an `open` identifier with a link goes to that page, one without says the extension does not open on the phone, and `attach` still puts the chip on the composer. A message the app shows outside the chat transcript (a session preview, a notification) stays text.
 
+## Overlay
+
+`contributes.overlay` is `{ entry }`, a package HTML page. It needs no `panel.entry`. The host mounts that page on the main window only: not on the phone, not in the mini chat, not in VS Code, and not in a detached context window. The iframe is the size the page reports with `setOverlayBox({ x, y, width, height, focus? })`. `x` and `y` are CSS pixels from the top-left of the window. Width is 48 to 420 and height is 48 to 480. The host keeps 24 pixels of the box on screen. Clicks outside the box hit the app, because the iframe is only that big. `focus: true` is the only time the frame takes the keyboard, for the page's own settings. The host pushes `overlay-viewport` with the window size, and `onOverlayViewport` replays the last one. Turning the extension off removes the frame. A built-in registry entry may set `defaultEnabled: false`; it stays off until the user enables it, and that choice is `optInGuests` in the instance store.
+
+### Why the overlay is a box and not a full-window frame
+
+A click on a transparent pixel inside an iframe still hits the iframe. A page that covered the window would take every click. The box is only as large as the page asks, so the rest of the window stays usable. The page keeps its own box tight.
+
 ## Session events
 
 `contributes.sessionEvents` (`SessionEventsContribution`, `session-events.ts`) subscribes a package's service to what happens in the user's sessions: `events` is 1 to 8 distinct of `GUEST_SESSION_EVENT_TYPES`, and `content: true` asks for the `transcript` capability. The host posts one `GuestSessionEventRequest` per event per subscribed service to `SESSION_EVENTS_PATH`, from every project, with no window open; the service answers `GuestSessionEventResult`. The server side (`packages/web/server/lib/guests/session-events.js`) decides who is a subscriber from the catalog at delivery time and gates `turn-finished` the way the ready notification is gated. The service-side contract is in `GUEST_SERVICES.md`; `examples/session-events-log` is the reference, run by `scripts/session-events-example.test.ts`.

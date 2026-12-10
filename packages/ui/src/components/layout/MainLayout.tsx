@@ -17,6 +17,7 @@ import { useContextWindowStore } from '@/lib/contextWindow/store';
 import { ContextPanelRail } from './ContextPanelRail';
 import { DetachedPanelRail } from './DetachedPanelRail';
 import { GuestHosts } from './GuestHosts';
+import { GuestOverlayHost } from './GuestOverlayHost';
 import { PluginPane } from './PluginPane';
 import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
@@ -252,6 +253,7 @@ export const MainLayout: React.FC = () => {
                     </div>
                 </div>
 
+                <GuestOverlayHost />
                 {SettingsWindow ? (
                     <SettingsWindow
                         open={isSettingsDialogOpen}

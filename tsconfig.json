@@ -7,7 +7,8 @@
     { "path": "./packages/sdk/tsconfig.json" },
     { "path": "./packages/account-core/tsconfig.json" },
     { "path": "./packages/vscode/tsconfig.json" },
-    { "path": "./packages/vscode/tsconfig.webview.json" }
+    { "path": "./packages/vscode/tsconfig.webview.json" },
+    { "path": "./packages/extensions/tsconfig.json" }
   ],
   "compilerOptions": {
     "moduleResolution": "bundler",

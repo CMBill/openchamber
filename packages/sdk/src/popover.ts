@@ -1,5 +1,7 @@
 import type { JsonValue } from './contract.ts';
 
+export { GUEST_OVERLAY_COORDINATE_MAX, GUEST_OVERLAY_HEIGHT_MAX, GUEST_OVERLAY_HEIGHT_MIN, GUEST_OVERLAY_VIEWPORT_MAX, GUEST_OVERLAY_VISIBLE_MARGIN, GUEST_OVERLAY_WIDTH_MAX, GUEST_OVERLAY_WIDTH_MIN, clampOverlayBox, clampOverlaySpan, isOverlayCoordinate, isOverlayViewport, overlayBoxPayload, resolveOverlayEntry, type OverlayBox, type OverlayViewport } from './overlay.ts';
+
 export const GUEST_POPOVER_ID = /^[A-Za-z0-9_-]{1,80}$/;
 export const GUEST_POPOVER_COORDINATE_MAX = 100_000;
 export const GUEST_POPOVER_WIDTH_MIN = 160;

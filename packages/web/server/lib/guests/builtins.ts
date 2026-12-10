@@ -8,6 +8,7 @@ export const DEFAULT_BUILTIN_ROOT = fileURLToPath(new URL('../../built-in-extens
 export const builtInExtensionSchema = z.object({
   id: z.string().regex(/^openchamber-builtin-[a-z][a-z0-9-]*$/),
   directory: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  defaultEnabled: z.boolean().optional(),
 });
 export const builtInRegistrySchema = z.object({
   version: z.literal(1),
