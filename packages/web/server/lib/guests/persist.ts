@@ -18,6 +18,7 @@ const storeSchema = z.object({
   capabilityGrants: z.record(z.string(), z.array(z.string())).optional(),
   capabilityScopes: z.record(z.string(), z.unknown()).optional(),
   disabledGuests: z.record(z.string(), z.literal(true)).optional(),
+  optInGuests: z.record(z.string(), z.literal(true)).optional(),
   guestFolders: z.record(z.string(), z.array(z.string().min(1).refine((entry) => !entry.includes('\0')))).optional(),
   serviceSocketOverrides: z.record(
     z.string(),
@@ -183,6 +184,7 @@ export type ExtensionStore = {
   capabilityGrants: Record<string, GuestCapability[]>;
   capabilityScopes: Record<string, CapabilityScope>;
   disabledGuests: Record<string, true>;
+  optInGuests?: Record<string, true>;
   guestFolders: Record<string, string[]>;
   serviceSocketOverrides: Record<string, Record<string, string>>;
   storageIds?: NonNullable<z.infer<typeof storeSchema>['storageIds']>;
@@ -226,6 +228,7 @@ export const readExtensionStore = async (persistPath: string): Promise<Extension
       capabilityGrants: knownGrantsOnly(parsed.capabilityGrants ?? {}),
       capabilityScopes: knownScopesOnly(parsed.capabilityScopes ?? {}),
       disabledGuests: parsed.disabledGuests ?? {},
+      ...(parsed.optInGuests ? { optInGuests: parsed.optInGuests } : {}),
       guestFolders: parsed.guestFolders ?? {},
       serviceSocketOverrides: parsed.serviceSocketOverrides ?? {},
     };
@@ -252,6 +255,7 @@ const writeExtensionStoreUnlocked = async (
     capabilityGrants = {},
     capabilityScopes = {},
     disabledGuests = {},
+    optInGuests = {},
     guestFolders = {},
     serviceSocketOverrides = {},
     storageIds = {},
@@ -321,6 +325,11 @@ const writeExtensionStoreUnlocked = async (
   if (Object.keys(disabled).length > 0) {
     payload.disabledGuests = disabled;
   }
+  const optedIn: NonNullable<ExtensionStore['optInGuests']> = {};
+  for (const [id, isOptedIn] of Object.entries(optInGuests)) {
+    if (isOptedIn) optedIn[id] = true;
+  }
+  if (Object.keys(optedIn).length > 0) payload.optInGuests = optedIn;
   const folders = Object.fromEntries(
     Object.entries(guestFolders).filter(([, list]) => Array.isArray(list) && list.length > 0),
   );

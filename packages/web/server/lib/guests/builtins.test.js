@@ -33,7 +33,7 @@ const writePackage = async (root, definition) => {
   await fs.writeFile(path.join(root, 'panel/index.html'), '<script src="main.js"></script>');
   await fs.writeFile(path.join(root, 'panel/main.js'), 'console.log("fixture");');
 };
-const fixture = async () => {
+const fixture = async ({ defaultEnabled } = {}) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-builtins-'));
   roots.push(root);
   const bundle = path.join(root, 'app-bundle');
@@ -44,7 +44,9 @@ const fixture = async () => {
   await fs.mkdir(project);
   await fs.writeFile(path.join(project, 'README.md'), 'Fixture project');
   await writePackage(packageRoot, manifest());
-  await fs.writeFile(path.join(bundle, 'registry.json'), JSON.stringify({ version: 1, extensions: [{ id, directory: 'fixture' }] }));
+  const entry = { id, directory: 'fixture' };
+  if (defaultEnabled === false) entry.defaultEnabled = false;
+  await fs.writeFile(path.join(bundle, 'registry.json'), JSON.stringify({ version: 1, extensions: [entry] }));
   releases.push(await registerBuiltInGuests({ persistPath, root: bundle }));
   const app = express();
   registerGuestRoutes(app, { openchamberDataDir: data, openchamberVersion: '1.23.2', resolveGitBinaryForSpawn: () => 'git', resolveOptionalProjectDirectory: () => ({ directory: project }) });
@@ -58,6 +60,17 @@ describe('app-owned extensions', () => {
     await first.api.put(`/api/guests/${id}/enabled`).send({ enabled: false }).expect(200);
     expect((await first.api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(false);
     expect((await second.api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(true);
+  });
+  test('a built-in that defaults off stays off until the user enables it, and remembers that choice', async () => {
+    const { api, persistPath } = await fixture({ defaultEnabled: false });
+    expect((await api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(false);
+    await api.put(`/api/guests/${id}/enabled`).send({ enabled: true }).expect(200);
+    expect((await api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(true);
+    expect((await readExtensionStore(persistPath)).optInGuests).toEqual({ [id]: true });
+    await api.put(`/api/guests/${id}/enabled`).send({ enabled: false }).expect(200);
+    expect((await api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(false);
+    await api.put(`/api/guests/${id}/enabled`).send({ enabled: true }).expect(200);
+    expect((await api.get('/api/guests').expect(200)).body.guests[0].enabled).toBe(true);
   });
   test('ships enabled with its exact declared grants and no persisted approval', async () => {
     const { api, persistPath } = await fixture();

@@ -13,6 +13,7 @@ import type { Envelope, GuestCall } from './wire.ts';
 export type { GuestCall } from './wire.ts';
 export type { SessionSnapshot } from './workspace.ts';
 import type { GuestStatusControl, GuestStatusControlEvent } from './status-controls.ts';
+import type { OverlayBox, OverlayViewport } from './overlay.ts';
 import type { GuestPopoverClosedEvent, GuestPopoverContext, GuestPopoverRequest } from './popover.ts';
 import type { ActionResultPayload, GuestActionItem, GuestItem } from './items.ts';
 import type { GuestTrackerMessage, GuestTrackerResult } from './tracker-reads.ts';
@@ -67,7 +68,7 @@ export const START_SESSION_SENT = ['sent', 'no-model', 'skipped', 'failed'] as c
 
 export type StartSessionSent = (typeof START_SESSION_SENT)[number];
 
-export type GuestHostSurface = 'panel' | 'dialog' | 'page' | 'background' | 'status' | 'file' | 'popover' | 'block';
+export type GuestHostSurface = 'panel' | 'dialog' | 'page' | 'background' | 'status' | 'file' | 'popover' | 'block' | 'overlay';
 
 export type GuestBlockCall = {
   name: string;
@@ -484,6 +485,7 @@ export type HostItemMessage = Envelope & { type: 'item'; payload: { item: GuestI
 type HostServiceEventMessage = Envelope & { type: 'service-event'; payload: { topic: string; data: JsonValue } };
 export type HostStatusControlEventMessage = Envelope & { type: 'status-control-event'; payload: GuestStatusControlEvent };
 export type HostPopoverClosedMessage = Envelope & { type: 'popover-closed'; payload: GuestPopoverClosedEvent };
+export type HostOverlayViewportMessage = Envelope & { type: 'overlay-viewport'; payload: OverlayViewport };
 export type HostResolveMessage = Envelope & { type: 'resolve'; id: string; payload: ResolveRequest };
 export type HostActionMessage = Envelope & { type: 'action'; id: string; payload: GuestActionItem };
 export type HostFileOpenMessage = Envelope & { type: 'file-open'; payload: FileEditorDocument };
@@ -516,6 +518,7 @@ export type HostMessage =
   | HostServiceEventMessage
   | HostStatusControlEventMessage
   | HostPopoverClosedMessage
+  | HostOverlayViewportMessage
   | HostResolveMessage
   | HostActionMessage
   | HostFileOpenMessage
@@ -547,6 +550,7 @@ export type GuestFileStatMessage = GuestCall<'file-stat', FileStatRequest>;
 export type GuestGenerateMessage = GuestCall<'generate', GenerateRequest>;
 export type GuestBadgeMessage = GuestCall<'badge', BadgeRequest>;
 export type GuestResizeMessage = GuestCall<'resize', ResizeRequest>;
+export type GuestOverlayBoxMessage = GuestCall<'overlay-box', OverlayBox>;
 export type GuestOpenCommitMessage = GuestCall<'open-commit', OpenCommitRequest>;
 export type GuestOpenWalkthroughMessage = GuestCall<'open-walkthrough', OpenWalkthroughRequest>;
 export type GuestStatusControlsMessage = GuestCall<'status-controls', { controls: GuestStatusControl[] }>;
@@ -606,6 +610,7 @@ export type GuestMessage =
   | GuestGenerateMessage
   | GuestBadgeMessage
   | GuestResizeMessage
+  | GuestOverlayBoxMessage
   | GuestOpenCommitMessage
   | GuestOpenWalkthroughMessage
   | GuestStatusControlsMessage
@@ -654,7 +659,7 @@ export const isGenerateResult = (
 const HOST_PUSH_TYPES: ReadonlySet<string> = new Set([
   'workspace', 'shells', 'knowledge',
   'ready', 'directory', 'session', 'connection', 'settings', 'session-lifecycle', 'item', 'resolve', 'action', 'service-event',
-  'status-control-event', 'popover-closed',
+  'status-control-event', 'popover-closed', 'overlay-viewport',
   'file-open', 'file-snapshot', 'file-saved',
   'generate-late',
   'microphone-audio', 'microphone-ended',

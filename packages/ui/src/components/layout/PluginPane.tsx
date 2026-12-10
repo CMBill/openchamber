@@ -11,6 +11,7 @@ import {
   type AttachIssueRequest,
   type GuestBlockCall,
   type GuestHostSurface,
+  type OverlayBox,
   type GuestItem,
   type GuestMicrophoneEndReason,
   type GuestPopoverClosedEvent,
@@ -99,6 +100,7 @@ import { useChatSessionSelection } from '@/components/chat/chatColumnSession';
 import { isForegroundShellStopping } from '@/components/chat/message/parts/foregroundShellStop';
 import { useSessionMessagesSelector, useSessionSelector, useSessionStatus } from '@/sync/sync-context';
 import { frameContext, frameContextLimit, frameSessionFields, sameFrameContextReading, sameFrameSessionFields, selectFrameContextReading } from '@/lib/guests/session-usage';
+import { guestFrameEntry, useOverlayFrame } from './useOverlayFrame';
 import { GuestPopover } from './GuestPopover';
 import { GuestPopoverSheet } from './GuestPopoverSheet';
 import { DockedPanelSurfaceContext, usePageColors } from '@/hooks/usePageColors';
@@ -115,6 +117,7 @@ type PluginPaneProps = {
   onSessionStarted?: () => void;
   block?: { call: GuestBlockCall; entry: string; answer: (text: string) => Promise<void> };
   onResize?: (height: number) => void;
+  onOverlayBox?: (box: OverlayBox) => void;
   onStatusControls?: (binding: GuestStatusControlBinding | null) => void;
   statusDirectory?: string | null;
   fileEditor?: { editorId: string; channel: GuestFileChannel };
@@ -159,6 +162,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
   onSessionStarted,
   block,
   onResize,
+  onOverlayBox,
   onStatusControls,
   statusDirectory,
   fileEditor,
@@ -299,16 +303,10 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
     : null;
   const approvedOrigins = guest?.capabilities.granted.includes('origins') ? guest.origins ?? [] : [];
   const revision = surface === 'file' ? 0 : guest?.revision ?? 0;
-  const frameKey = `${guestId}:${guest?.storageId ?? ''}:${guest?.version ?? ''}:rev-${revision}:${guestEnabled}:grants-${guest?.capabilities.granted.join(',') ?? ''}:service-${guest?.service?.granted ? '1' : '0'}:origins-${approvedOrigins.join(',')}:${guest?.entry ?? ''}:${guest?.backgroundEntry ?? ''}:${guest?.statusEntry ?? ''}:${guest?.pageEntry ?? ''}:${guest?.attachEntry ?? ''}:${fileEditorEntry ?? ''}:${block?.entry ?? ''}:popover-${popoverHost?.context.id ?? popover?.id ?? ''}`;
+  const frameKey = `${guestId}:${guest?.storageId ?? ''}:${guest?.version ?? ''}:rev-${revision}:${guestEnabled}:grants-${guest?.capabilities.granted.join(',') ?? ''}:service-${guest?.service?.granted ? '1' : '0'}:origins-${approvedOrigins.join(',')}:${guest?.entry ?? ''}:${guest?.backgroundEntry ?? ''}:${guest?.statusEntry ?? ''}:${guest?.overlayEntry ?? ''}:${guest?.pageEntry ?? ''}:${guest?.attachEntry ?? ''}:${fileEditorEntry ?? ''}:${block?.entry ?? ''}:popover-${popoverHost?.context.id ?? popover?.id ?? ''}`;
 
-  const guestEntry = popoverHost?.entry ?? (guest
-    ? headless ? guest.backgroundEntry ?? guest.entry ?? null
-      : surface === 'page' ? guest.pageEntry ?? null
-        : surface === 'status' ? guest.statusEntry ?? null
-        : surface === 'block' ? block?.entry ?? null
-        : surface === 'file' ? fileEditorEntry
-        : surface === 'dialog' && guest.attachEntry ? guest.attachEntry : guest.entry ?? null
-    : null);
+  const guestEntry = guestFrameEntry(surface, guest, { headless, popoverEntry: popoverHost?.entry, blockEntry: block?.entry, fileEntry: fileEditorEntry });
+  const overlayFrame = useOverlayFrame(surface, frameKey, iframeRef, onOverlayBox);
   const { src, srcDoc, status: frameStatus, retry: retryFrame, recoverExpiredNavigation, acknowledgeHandshake } = useGuestFrameUrl({
     guestId, entry: guestEntry, instanceKey: frameKey, enabled: guestEnabled, origins: approvedOrigins, reuseDocument: surface === 'block' || headless,
   });
@@ -887,6 +885,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
         resize: (height) => {
           onResizeRef.current?.(height);
         },
+        setOverlayBox: overlayFrame.setOverlayBox,
         answerBlock: (text) => {
           const answer = blockRef.current?.answer;
           if (!answer) return Promise.reject(new Error('Only a block in the chat can answer the agent.'));
@@ -1026,7 +1025,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
   }, [pushHostState, postToGuest, ready, directory, sessionSnapshot]);
 
   React.useEffect(() => {
-    if (headless || surface === 'status' || surface === 'file' || surface === 'popover' || surface === 'block' || surface === 'page' || catalogStatus !== 'ready' || guest?.entry) {
+    if (headless || surface === 'status' || surface === 'file' || surface === 'popover' || surface === 'block' || surface === 'page' || surface === 'overlay' || catalogStatus !== 'ready' || guest?.entry) {
       return;
     }
     closeGuestTabsEverywhere(mode);
@@ -1155,17 +1154,18 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
       title={guest.name}
       src={src || undefined}
       srcDoc={srcDoc}
-      sandbox="allow-scripts"
+      sandbox="allow-scripts" tabIndex={surface === 'overlay' ? -1 : undefined}
       style={{ colorScheme: currentTheme.metadata.variant === 'dark' ? 'dark' : 'light' }}
       className={cn(
         'h-full w-full min-h-0 min-w-0 border-0 overflow-hidden',
-        surface === 'dialog' || surface === 'status' || surface === 'popover' || surface === 'block' ? 'bg-transparent' : 'bg-[var(--surface-background)]',
+        surface === 'dialog' || surface === 'status' || surface === 'popover' || surface === 'block' || surface === 'overlay' ? 'bg-transparent' : 'bg-[var(--surface-background)]',
       )}
       onLoad={() => {
         if (!popoverHost && !popover) closeActivePopover('owner');
         if (popoverHost?.focus && isActiveRef.current?.()) iframeRef.current?.focus();
         if (recoverExpiredNavigation()) return;
         pushHostState();
+        overlayFrame.post();
         connectFileChannel();
         registerResolver();
         sendBackgroundAction();

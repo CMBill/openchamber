@@ -25,6 +25,7 @@ import {
   type GuestItem,
   type GuestModelRef,
   type GuestPopoverRequest,
+  type OverlayBox,
   type PromptRequest,
   type PromptResult,
   type SessionLifecycleEvent,
@@ -116,6 +117,7 @@ type HostBridgeEffects = {
   openCommit: (sha: string) => Promise<GuestOpenCommitResult>;
   openWalkthrough: (base: string) => Promise<GuestOpenWalkthroughResult>;
   resize: (height: number) => void;
+  setOverlayBox?: (box: OverlayBox) => void;
   answerBlock: (text: string) => Promise<void>;
   resolveResult: (id: string, payload: ResolveResultPayload) => void;
   openPopover?: (request: GuestPopoverRequest) => void;
@@ -482,6 +484,10 @@ export const answerGuestMessage = async (
     }
     case 'resize':
       effects.resize(message.payload.height);
+      return okResult(message.id);
+    case 'overlay-box':
+      if (!effects.setOverlayBox) return errorResult(message.id, 'This host does not support an overlay.', 'UNSUPPORTED');
+      effects.setOverlayBox(message.payload);
       return okResult(message.id);
     case 'resolve-result':
       effects.resolveResult(message.id, message.payload);

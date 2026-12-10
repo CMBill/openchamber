@@ -1,4 +1,14 @@
 {
   "version": 1,
-  "extensions": []
+  "extensions": [
+    {
+      "id": "openchamber-builtin-pet",
+      "directory": "desk-pet",
+      "defaultEnabled": false,
+      "files": ["pet/index.html", "icon.svg"],
+      "build": [
+        { "entry": "pet/main.ts", "out": "pet/main.js", "target": "browser" }
+      ]
+    }
+  ]
 }

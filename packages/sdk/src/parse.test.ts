@@ -71,6 +71,27 @@ describe('parseManifest', () => {
     expect(parseManifest({ ...validBlock, contributes: { ...validBlock.contributes, statusSection: { entry: 'status/index.html', defaultExpanded: 'no' } } })).toMatchObject({ ok: false, code: 'invalid-status-section' });
   });
 
+  test('an overlay page can stand without a rail entry and still ask for sessions', () => {
+    const overlay = { entry: 'pet/index.html' };
+    const result = parseManifest({
+      apiVersion: OPENCHAMBER_SDK_API_VERSION,
+      contributes: {
+        panel: { id: 'desk-pet', name: 'Desk pet', icon: 'icon.svg' },
+        overlay,
+        capabilities: ['sessions'],
+      },
+    });
+    expect(result).toMatchObject({ ok: true, manifest: { contributes: { overlay, capabilities: ['sessions'] } } });
+    expect(parseManifest({
+      apiVersion: OPENCHAMBER_SDK_API_VERSION,
+      contributes: { panel: { id: 'desk-pet', name: 'Desk pet', icon: 'window' }, overlay: { entry: 'pet/main.js' } },
+    })).toMatchObject({ ok: false, code: 'invalid-overlay' });
+    expect(parseManifest({
+      apiVersion: OPENCHAMBER_SDK_API_VERSION,
+      contributes: { panel: { id: 'desk-pet', name: 'Desk pet', icon: 'window' }, overlay, page: true },
+    })).toMatchObject({ ok: false, code: 'invalid-panel' });
+  });
+
   test('reads package.json openchamber', () => {
     const result = parseManifest({
       openchamber: validBlock,
